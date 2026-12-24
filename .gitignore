@@ -1,0 +1,10 @@
+# Lokal konfiguration og hemmeligheder
+.env
+.env.*
+!.env.example
+bbq_display/secrets.h
+
+# Arduino-buildartefakter
+build/
+*.bin
+*.elf
