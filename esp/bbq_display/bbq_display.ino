@@ -27,6 +27,10 @@ bool notifyBleConnected = false;
 unsigned long lastBleNotifyMs = 0;
 const unsigned long BLE_NOTIFY_COOLDOWN_MS = 30UL * 60UL * 1000UL;
 
+// Server upload-interval
+unsigned long lastUploadMs = 0;
+const unsigned long UPLOAD_INTERVAL_MS = 10UL * 60UL * 1000UL; // 10 min
+
 // Knap-håndtering
 bool lastBtnState = HIGH;
 unsigned long btnDownMs = 0;
@@ -65,6 +69,31 @@ void sendNtfy(const String& message) {
     http.end();
   } else {
     Serial.println("[NTFY] http.begin fejlede");
+  }
+}
+
+void sendReadingToServer(float temp, int target, bool alert) {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  String url = String(API_URL) + "/api/readings";
+
+  if (http.begin(client, url)) {
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("Authorization", String("Bearer ") + DEVICE_KEY);
+
+    String payload = "{";
+    payload += "\"deviceId\":\"" + String(DEVICE_ID) + "\",";
+    payload += "\"temp\":" + String(temp, 1) + ",";
+    payload += "\"target\":" + String(target) + ",";
+    payload += "\"alert\":" + String(alert ? "true" : "false");
+    payload += "}";
+
+    int code = http.POST(payload);
+    Serial.printf("Server POST status: %d\n", code);
+    http.end();
   }
 }
 
@@ -213,9 +242,15 @@ void loop() {
     sendNtfy("BBQ termometer har forbindelse via Bluetooth!");
   }
 
+  // Periodisk upload til server hvert 10. minut
+  if (lastSeenMs > 0 && (lastUploadMs == 0 || millis() - lastUploadMs >= UPLOAD_INTERVAL_MS)) {
+    lastUploadMs = millis();
+    sendReadingToServer(currentTempVal, targetTemp, false);
+  }
+
   if (lastSeenMs > 0 && !alarmSent && currentTempVal >= targetTemp) {
     alarmSent = true;
-    sendNtfy("Stegen har naaet " + currentTemp + " C (maal: " + String(targetTemp) + " C)!");
+    sendReadingToServer(currentTempVal, targetTemp, true);
   }
 
   drawDisplay();

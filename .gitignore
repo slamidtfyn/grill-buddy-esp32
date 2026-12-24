@@ -2,6 +2,13 @@
 .env
 .env.*
 !.env.example
+esp/.env
+esp/bbq_display/secrets.h
+server/.env
+server/node_modules/
+app/node_modules/
+app/.expo/
+app/dist/
 bbq_display/secrets.h
 
 # Arduino-buildartefakter
